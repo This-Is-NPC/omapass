@@ -384,11 +384,10 @@ class TestHelperSecurity(unittest.TestCase):
         self.assertLess(len("".join(typed)), len(secret))
         self.assertLessEqual(len(typed), 2)
 
-    def _type_with_layers(self, layer_json, secret, focus_ids=None, niri=False):
-        """Run cmd_type with hyprctl/niri output served per call; return (code, err, typed)."""
+    def _type_with_layers(self, layer_json, secret, focus_ids=None):
+        """Run cmd_type with hyprctl output served per call; return (code, err, typed)."""
         typed: list[str] = []
         layer_calls = {"n": 0}
-        comp = "niri" if niri else "hyprland"
 
         def fake_exec_abs(path, args, input=None, capture=False, **_kw):
             if path == self.mod.WTYPE:
@@ -415,7 +414,7 @@ class TestHelperSecurity(unittest.TestCase):
         ):
             code, _out, stderr = invoke_main(
                 self.mod,
-                ["type", "--account", "acct", "--compositor", comp, "--expect-id", "0xaaa"],
+                ["type", "--account", "acct", "--compositor", "hyprland", "--expect-id", "0xaaa"],
             )
         return code, stderr, typed
 
@@ -464,24 +463,7 @@ class TestHelperSecurity(unittest.TestCase):
     def test_type_aborts_when_layers_unreadable(self) -> None:
         code, err, typed = self._type_with_layers(lambda n: "not json", "abc")
         self.assertEqual(code, self.mod.EXIT_FOCUS_CHANGED, err)
-        self.assertEqual(typed, [])
-
-    def test_niri_only_keyboard_layers_count(self) -> None:
-        def layers(n):
-            extra = [{"namespace": "launcher", "layer": "Overlay", "keyboard_interactivity": "exclusive"}]
-            base = [{"namespace": "bar", "layer": "Top", "keyboard_interactivity": "none"}]
-            return json.dumps(base + (extra if n >= 1 else []))
-
-        code, err, typed = self._type_with_layers(layers, "abcd", niri=True)
-        self.assertEqual(code, self.mod.EXIT_FOCUS_CHANGED, err)
-        self.assertEqual(typed, ["a"])
-
-        code, err, typed = self._type_with_layers(
-            lambda n: json.dumps([{"namespace": "bar", "layer": "Top", "keyboard_interactivity": "none"}]),
-            "abcd",
-            niri=True,
-        )
-        self.assertEqual(code, 0, err)
+        self.assertEqual((typed, self.mod.BACKEND.get_secret_calls), ([], []))
 
     def test_type_chunks_reassemble_secret(self) -> None:
         typed: list[str] = []
@@ -696,6 +678,7 @@ class TestHelperSecurity(unittest.TestCase):
             if old_xdg is not None:
                 os.environ["XDG_RUNTIME_DIR"] = old_xdg
         self.assertNotEqual(code, 0)
+        self.assertEqual(self.mod.BACKEND.get_secret_calls, [])
         run.assert_not_called()
 
     def _spawned(self, argv: list[str], stdin: str = "", status: bytes = b"ok\n"):

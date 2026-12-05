@@ -161,6 +161,8 @@ def cmd_nostr_new(args):
 
 def cmd_nostr_show_npub(args):
     account = args.account or common.take_optional_account(args.rest, NOSTR_ACCOUNT)
+    if not has_nostr_crypto():
+        common.die("npub requires python-coincurve or python-secp256k1")
     stored = keyring_store.get_backend().get_secret(account, NOSTR_KIND)
     sk = parse_nostr_secret(stored)
     npub = npub_from_sk(sk)

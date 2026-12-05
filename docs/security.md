@@ -21,12 +21,11 @@ The helper does not look programs up on `PATH`.
 - `bin/omapass` runs `/usr/bin/python3 -I bin/omapass-keyring`. The `-I`
   (isolated) flag ignores `PYTHON*` variables and the user site directory.
 - `bin/omapass-keyring` sets `PATH` to `/usr/bin:/bin` at startup.
-- It runs `wl-copy`, `wtype`, `hyprctl` and `niri` by absolute path
-  (`/usr/bin/...`) and refuses a non-absolute path.
+- It runs `wl-copy`, `wtype` and `hyprctl` by absolute path (`/usr/bin/...`)
+  and refuses a non-absolute path.
 - Child processes get a small environment, not yours: `PATH` and, if set,
   `HOME`, `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`,
-  `HYPRLAND_INSTANCE_SIGNATURE`, `NIRI_SOCKET`, `LANG`, `LC_ALL` and
-  `XDG_SESSION_TYPE`.
+  `HYPRLAND_INSTANCE_SIGNATURE`, `LANG`, `LC_ALL` and `XDG_SESSION_TYPE`.
 - On Python 3.11 and later, `-I` implies `-P`, which leaves the script's
   directory off the import path. The entrypoint therefore adds its own
   directory to `sys.path`.
@@ -56,7 +55,7 @@ The object holds strings only:
 | `account` | yes | `copy`, `type`, `clear` |
 | `folder` | no | `copy`, `type`, `clear` |
 | `kind` | no | `copy`, `type`, `clear` |
-| `compositor` | no, `hyprland` or `niri` | `type` |
+| `compositor` | no, `hyprland` | `type` |
 | `expect_id` | no | `type` |
 
 A field the object omits keeps its default. At most 65536 characters are read.
@@ -69,7 +68,7 @@ These cases exit 1 before the keyring is read:
 - A missing or empty account.
 - An unknown field.
 - A value that is not a string.
-- A `compositor` other than `hyprland` or `niri`.
+- A `compositor` other than `hyprland`.
 - Input that is not a JSON object.
 
 The flags `--account`, `--folder`, `--kind`, `--compositor` and `--expect-id`

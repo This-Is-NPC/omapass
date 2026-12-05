@@ -58,7 +58,7 @@ class TestDuplicates(unittest.TestCase):
             ["dbus-run-session", "--", "bash", "-c", SCRIPT],
             text=True, capture_output=True, timeout=120, stdin=subprocess.DEVNULL,
             env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": str(home),
-                 "HELPER": str(HELPER_PATH)},
+                 "XDG_RUNTIME_DIR": str(home), "HELPER": str(HELPER_PATH)},
         )
         cls.out = proc.stdout
         cls.err = proc.stderr
@@ -130,7 +130,10 @@ class TestFolderOption(unittest.TestCase):
                 mod.BACKEND = backend
                 self.addCleanup(setattr, mod, "BACKEND", None)
                 from unittest import mock
-                with mock.patch.object(mod, "clipboard_copy"):
+                with (
+                    mock.patch.object(mod, "private_runtime_dir", return_value="/run/user/1000"),
+                    mock.patch.object(mod, "clipboard_copy"),
+                ):
                     invoke_main(mod, argv)
                 self.assertEqual(backend.folders, ["F"])
 

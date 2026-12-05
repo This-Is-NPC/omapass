@@ -62,13 +62,14 @@ class TestLockFailsClosed(HyprlandCase):
             "not a list": reply("{}"),
             "odd entries": reply("[1, 2]"),
             "no monitors": reply("[]"),
+            "missing field": reply('[{"name": "m"}]'),
         }
         for name, monitors in cases.items():
             with self.subTest(name):
                 code, err, typed = self.run_type("dummy", monitors)
                 self.assertEqual(code, self.mod.EXIT_FOCUS_CHANGED, err)
                 self.assertIn("session lock state unknown", err)
-                self.assertEqual(typed, [])
+                self.assertEqual((typed, self.mod.BACKEND.get_secret_calls), ([], []))
 
     def test_a_readable_answer_without_a_lock_still_types(self) -> None:
         monitors = reply(json.dumps([{"name": "m", "solitaryBlockedBy": ["WINDOWED"]}]))
@@ -78,7 +79,7 @@ class TestLockFailsClosed(HyprlandCase):
     def test_a_lock_stops_typing(self) -> None:
         monitors = reply(json.dumps([{"solitaryBlockedBy": ["LOCK"]}]))
         code, err, typed = self.run_type("dummy", monitors)
-        self.assertEqual((code, typed), (self.mod.EXIT_FOCUS_CHANGED, []))
+        self.assertEqual((code, typed, self.mod.BACKEND.get_secret_calls), (self.mod.EXIT_FOCUS_CHANGED, [], []))
         self.assertIn("session locked", err)
 
 
@@ -176,7 +177,10 @@ class TestControlCharacters(HyprlandCase):
     def test_copy_refuses_it_too_and_never_reaches_the_clipboard(self) -> None:
         self.mod.BACKEND = FakeBackend(secret="user\npass")
         self.addCleanup(setattr, self.mod, "BACKEND", None)
-        with mock.patch.object(self.mod, "clipboard_copy") as copy:
+        with (
+            mock.patch.object(self.mod, "private_runtime_dir", return_value="/run/user/1000"),
+            mock.patch.object(self.mod, "clipboard_copy") as copy,
+        ):
             code, _out, err = invoke_main(self.mod, ["copy", "--account", "a"])
         self.assertEqual(code, self.mod.EXIT_CONTROL_SECRET, err)
         self.assertIn("not copied", err)
@@ -185,7 +189,10 @@ class TestControlCharacters(HyprlandCase):
     def test_copy_still_copies_a_plain_secret(self) -> None:
         self.mod.BACKEND = FakeBackend(secret="plain secret")
         self.addCleanup(setattr, self.mod, "BACKEND", None)
-        with mock.patch.object(self.mod, "clipboard_copy") as copy:
+        with (
+            mock.patch.object(self.mod, "private_runtime_dir", return_value="/run/user/1000"),
+            mock.patch.object(self.mod, "clipboard_copy") as copy,
+        ):
             code, _out, err = invoke_main(self.mod, ["copy", "--account", "a"])
         self.assertEqual(code, 0, err)
         copy.assert_called_once_with("plain secret")

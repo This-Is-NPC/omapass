@@ -85,45 +85,75 @@ class TestSessionLock(TypeGuardCase):
             ):
                 self.assertIsNone(self.mod.session_locked("hyprland"))
 
-    def test_a_monitor_without_the_field_is_no_lock(self) -> None:
-        with mock.patch.object(self.mod, "query_compositor", return_value='[{"name": "m"}]'):
-            self.assertFalse(self.mod.session_locked("hyprland"))
+    def test_a_monitor_without_the_field_is_an_unknown_lock_state(self) -> None:
+        # Fail closed: older Hyprland versions without solitaryBlockedBy cannot
+        # prove the session is unlocked.
+        for out in ('[{"name": "m"}]', '[{"solitaryBlockedBy": [1]}]'):
+            with self.subTest(out=out), mock.patch.object(
+                self.mod, "query_compositor", return_value=out
+            ):
+                self.assertIsNone(self.mod.session_locked("hyprland"))
 
-    def test_other_compositors_are_not_queried(self) -> None:
+    def test_unsupported_compositors_fail_closed_without_querying(self) -> None:
         with mock.patch.object(self.mod, "query_compositor", side_effect=AssertionError):
-            self.assertFalse(self.mod.session_locked("niri"))
+            for compositor in ("niri", "sway", "", None):
+                with self.subTest(compositor=compositor):
+                    self.assertIsNone(self.mod.session_locked(compositor))
+
+    def test_every_cli_compositor_fails_closed_when_unreadable(self) -> None:
+        parser = self.mod.build_parser()
+        sub = next(a for a in parser._actions if getattr(a, "choices", None) and "type" in a.choices)
+        type_parser = sub.choices["type"]
+        comp_action = next(a for a in type_parser._actions if "--compositor" in a.option_strings)
+        self.assertTrue(comp_action.choices)
+        with mock.patch.object(self.mod, "query_compositor", return_value=None):
+            for compositor in comp_action.choices:
+                with self.subTest(compositor=compositor):
+                    self.assertIsNone(self.mod.read_focus_for(compositor))
+                    self.assertIsNone(self.mod.read_layers(compositor))
+                    self.assertIsNone(self.mod.session_locked(compositor))
 
     def test_the_query_is_read_only(self) -> None:
         with mock.patch.object(self.mod, "query_compositor", return_value="[]") as q:
             self.mod.session_locked("hyprland")
         self.assertEqual(q.call_args.args, (self.mod.HYPRCTL, ["monitors", "-j"]))
 
-    def test_a_lock_before_typing_types_nothing(self) -> None:
-        code, _out, err = self.run_type(lock=(True,))
-        self.assertEqual(code, self.mod.EXIT_FOCUS_CHANGED)
-        self.assertIn("session locked", err)
-        self.assertEqual(self.wtype, [])
+    def test_a_lock_before_typing_refuses_before_reading_the_secret(self) -> None:
+        for seq in ((True,), (False, True)):
+            with self.subTest(seq=seq):
+                self.backend = FakeBackend(secret="abc")
+                self.mod.BACKEND = self.backend
+                self.wtype = []
+                code, _out, err = self.run_type(lock=seq)
+                self.assertEqual(code, self.mod.EXIT_FOCUS_CHANGED)
+                self.assertIn("session locked", err)
+                self.assertEqual((self.backend.get_secret_calls, self.wtype), ([], []))
 
-    def test_an_unknown_lock_state_types_nothing(self) -> None:
-        code, _out, err = self.run_type(lock=(None,))
-        self.assertEqual(code, self.mod.EXIT_FOCUS_CHANGED)
-        self.assertIn("session lock state unknown", err)
-        self.assertEqual(self.wtype, [])
+    def test_an_unknown_lock_state_before_typing_refuses_before_reading_the_secret(self) -> None:
+        for seq in ((None,), (False, None)):
+            with self.subTest(seq=seq):
+                self.backend = FakeBackend(secret="abc")
+                self.mod.BACKEND = self.backend
+                self.wtype = []
+                code, _out, err = self.run_type(lock=seq)
+                self.assertEqual(code, self.mod.EXIT_FOCUS_CHANGED)
+                self.assertIn("session lock state unknown", err)
+                self.assertEqual((self.backend.get_secret_calls, self.wtype), ([], []))
 
     def test_an_unknown_lock_state_midway_stops_the_rest(self) -> None:
-        code, _out, err = self.run_type(lock=(False, None))
+        code, _out, err = self.run_type(lock=(False, False, False, None))
         self.assertEqual(code, self.mod.EXIT_FOCUS_CHANGED)
         self.assertIn("session lock state unknown", err)
         self.assertEqual(self.wtype, ["a"])
 
     def test_a_lock_that_appears_stops_the_rest(self) -> None:
-        code, _out, err = self.run_type(lock=(False, True))
+        code, _out, err = self.run_type(lock=(False, False, False, True))
         self.assertEqual(code, self.mod.EXIT_FOCUS_CHANGED)
         self.assertIn("session locked", err)
         self.assertEqual(self.wtype, ["a"])
 
     def test_without_a_lock_everything_is_typed(self) -> None:
-        code, _out, err = self.run_type(lock=(False, False, False))
+        code, _out, err = self.run_type(lock=(False, False, False, False, False))
         self.assertEqual((code, "".join(self.wtype)), (0, "abc"), err)
 
 
@@ -189,7 +219,7 @@ class TestTimeouts(TypeGuardCase):
             start = time.monotonic()
             self.assertIsNone(self.mod.query_compositor(self.mod.HYPRCTL, ["layers", "-j"]))
             self.assertIsNone(self.mod.read_layers("hyprland"))
-            self.assertIsNone(self.mod.read_focus_for("niri"))
+            self.assertIsNone(self.mod.read_focus_for("hyprland"))
             self.assertIsNone(self.mod.session_locked("hyprland"))
         self.assertLess(time.monotonic() - start, 6 * SLOW_TIMEOUT_S + 2)
 
@@ -206,7 +236,6 @@ class TestTimeouts(TypeGuardCase):
             mock.patch.object(self.mod, "wait_for_focus", return_value=True),
         ):
             self.mod.read_hyprland_focus()
-            self.mod.read_niri_focus()
             self.mod.read_layers("hyprland")
             self.mod.session_locked("hyprland")
         self.assertTrue(seen)
@@ -238,7 +267,7 @@ class TestTimeouts(TypeGuardCase):
             return self.real("/usr/bin/sleep", ["30"], **kw)
 
         start = time.monotonic()
-        code, _out, err = self.run_type(wtype=slow_wtype)
+        code, _out, err = self.run_type(lock=(False, False, False), wtype=slow_wtype)
         self.assertEqual(code, self.mod.EXIT_WTYPE_FAILED, err)
         self.assertIn("timed out", err)
         self.assertEqual(calls, ["a"])

@@ -86,7 +86,7 @@ The panel is keyboard first; a click works wherever a key does. Keys are in [doc
 - `gnome-keyring`
 - `wl-clipboard` for copying
 - `wtype` for typing, with `/tmp` on tmpfs or ramfs (the Omarchy default)
-- `hyprctl` (Hyprland) or niri, for the focus, layer and lock checks
+- `hyprctl` (Hyprland), for the focus, layer and lock checks
 - Optional: `python-coincurve` or `python-secp256k1` to show a Nostr key's npub; without them the key is stored and no npub is shown
 - Optional: Docker, to run the tests
 

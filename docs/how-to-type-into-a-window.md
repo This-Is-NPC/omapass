@@ -14,8 +14,8 @@ typing is checked and what it cannot catch, see [Autotype](autotype.md).
 
   Expected output: `tmpfs` (or `ramfs`). If other users can write to `/tmp`,
   it must also have the sticky bit.
-- You run Hyprland or niri. Autotype uses the compositor to find the focused
-  window.
+- You run Hyprland. Autotype uses `hyprctl` to check focus, layers and the
+  session lock.
 - `wtype` is installed at `/usr/bin/wtype`.
 - The login is already stored. See [Storage](storage.md) for adding one.
 - The window you want to type into is focused, with the cursor in the right
@@ -53,7 +53,7 @@ continues with the reason. It never contains the secret.
 |---|---|---|
 | 8 | `focus changed` | The window was not focused within 0.5 s, or focus changed while typing. Do not switch windows while it types. Focus the target again and retry. |
 | 8 | `keyboard panel still open` | Another Omarchy panel was still open 1 s after the panel closed. Close it and retry. |
-| 8 | `focus unavailable`, `layers unavailable` | The compositor query failed or timed out. Check that `hyprctl` or `niri` answers, then retry. |
+| 8 | `focus unavailable`, `layers unavailable` | The compositor query failed or timed out. Check that `hyprctl` answers, then retry. |
 | 8 | `session locked` | A lock screen was seen on Hyprland. Unlock and retry. |
 | 8 | `session lock state unknown` | The lock query failed or could not decide. Retry. If it keeps happening, see [Autotype](autotype.md#what-is-checked-before-each-character). |
 | 9 | `refusing to type: ...` | `/tmp` is not safe for `wtype`. Mount `/tmp` as tmpfs. See [Autotype](autotype.md#typing-and-tmp). |

@@ -310,3 +310,22 @@ as part of writing it.
   failure.
 - Static guards (`tests/test_static_guards.py`) cover forbidden patterns and
   the line cap. A new QML file must be added to the guarded list there.
+
+## Pre-submission security review
+
+Unit tests verify implemented behavior, not whether a design choice breaks a
+security invariant. Before publishing a new commit, audit the changed paths
+against four questions:
+
+1. **Fail-open audit:** inspect every `return False`, default fallback,
+   `except` block and branch on an unsupported value in secret-handling paths.
+   An unknown or unverified state must abort, never continue.
+2. **Invariant × target matrix:** every accepted target (compositor, CLI flag,
+   `--item-stdin` field, UI entry point) must satisfy the full set of safety
+   checks. Do not leave an unverified target enabled and only document the gap.
+3. **Secret-materialization boundary:** every environment and safety check
+   (runtime dir, `/tmp`, focus, layers, session lock, crypto backend) must run
+   before `get_secret()`, with tests asserting `get_secret_calls == []` on
+   refusal.
+4. **Claims vs. code:** check every security statement in `README.md`, `docs/`
+   and the submission note against the weakest branch the code actually allows.

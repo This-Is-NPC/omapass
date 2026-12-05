@@ -35,7 +35,9 @@ from tests.helper_loader import load_helper
 from tests.test_helper_security import invoke_main
 mod = load_helper()
 with mock.patch.object(mod, "wtype_tmp_problem", return_value=None), \
-     mock.patch.object(mod, "wait_for_focus", return_value=True):
+     mock.patch.object(mod, "wait_for_focus", return_value=True), \
+     mock.patch.object(mod, "read_layers", return_value=Counter()), \
+     mock.patch.object(mod, "session_locked", return_value=False):
     code, _o, err = invoke_main(mod, ["type", "--account", "bank", "--compositor", "hyprland", "--expect-id", "1"])
 print(f"type -> {code} [{err.strip()[:120]}]")
 PY

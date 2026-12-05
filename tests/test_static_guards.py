@@ -690,6 +690,15 @@ class TestStaticGuards(unittest.TestCase):
         for rel in ("bin/omapass", "tests/run.sh", "scripts/test-sandbox"):
             self.assertNotRegex(read_text(ROOT / rel), r"\bdirname\b", rel)
 
+    def test_session_lock_check_fails_closed_for_unsupported_compositors(self) -> None:
+        text = helper_text()
+        self.assertNotIn("NIRI_SOCKET", text)
+        self.assertNotIn("/usr/bin/niri", text)
+        lock_fn = re.search(r"def session_locked\(.*?\n(?=def )", text, re.DOTALL)
+        self.assertIsNotNone(lock_fn)
+        assert lock_fn is not None
+        self.assertNotRegex(lock_fn.group(0), r'compositor\s*!=\s*"hyprland":\s*\n\s*return False')
+
 
 if __name__ == "__main__":
     unittest.main()

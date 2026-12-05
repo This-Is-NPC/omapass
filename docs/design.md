@@ -236,7 +236,7 @@ stdin. `tests/qml/test_item_stdin.py` checks the panel side and
 ```
 
 All values are strings. `account` is required; `kind` and `folder` are
-optional; `compositor` (`hyprland` or `niri`) and `expect_id` are used by
+optional; `compositor` (`hyprland`) and `expect_id` are used by
 `type`. `read_item_stdin` in `secret_io.py` reads at most 65536 characters and
 refuses the call (exit 1, `--item-stdin expects a JSON object of strings with
 an account`) for a missing account, an unknown field or a value that is not a
@@ -317,7 +317,7 @@ In the helper:
 
 | Bound | Value | Where |
 | --- | --- | --- |
-| Every `hyprctl`, `niri` and `wtype` call | 2 s (`SUBPROCESS_TIMEOUT_S`); on timeout `type` stops with exit 8 (compositor) or 9 (`wtype`) | `common.py` |
+| Every `hyprctl` and `wtype` call | 2 s (`SUBPROCESS_TIMEOUT_S`); on timeout `type` stops with exit 8 (compositor) or 9 (`wtype`) | `common.py` |
 | Wait for the target window to be focused | 500 ms, polled every 50 ms | `TYPE_TIMEOUT_MS`, `TYPE_POLL_MS` |
 | Wait for every `omarchy-keyboard-panel` layer to unmap | 1 s, then exit 8 "keyboard panel still open" | `PANEL_UNMAP_TIMEOUT_S` |
 | Wait for another omapass write | 10 s, then exit 5 | `LOCK_TIMEOUT_S` |
@@ -339,7 +339,7 @@ leaves behind is in [storage.md](storage.md) and [autotype.md](autotype.md).
   `python-secp256k1`. Isolated mode skips only the user site, so a package in
   the system site-packages is trusted: install them from the distribution.
 - Absolute tool paths only: `/usr/bin/python3`, `/usr/bin/wl-copy`,
-  `/usr/bin/wtype`, `/usr/bin/hyprctl`, `/usr/bin/niri`, `/usr/bin/pkill`. The
+  `/usr/bin/wtype`, `/usr/bin/hyprctl`, `/usr/bin/pkill`. The
   child environment is reduced to a short allow-list (`common.child_env`).
 - `type` writes one character per `wtype` call, so a failed check stops it
   with the rest of the secret unsent. The focus check and the keystroke are not
@@ -348,18 +348,17 @@ leaves behind is in [storage.md](storage.md) and [autotype.md](autotype.md).
   [autotype.md](autotype.md) and [security.md](security.md).
 - Hyprland's layer JSON has no keyboard-interactivity field and, on this host,
   no `stableId`; the layer key then falls back to namespace, `address`, `pid`
-  and geometry. niri reports `keyboard_interactivity`, so only layers that can
-  take the keyboard count there.
+  and geometry.
 - The helper sets `RLIMIT_CORE` to 0 and marks itself non-dumpable. The shell
   does not, so a shell crash while the add form holds a password can put it in
   a core file. See [security.md](security.md).
 
 **Per-character autotype query cost**
 
-Before each character `type` asks the compositor for the focused window and
-for the layer-shell surfaces, and on Hyprland whether a session lock is
-active: three `hyprctl` queries (`activewindow -j`, `layers -j`,
-`monitors -j`). The `wtype` spawn is not included in these numbers.
+Before each character `type` asks Hyprland for the focused window, the
+layer-shell surfaces and whether a session lock is active: three `hyprctl`
+queries (`activewindow -j`, `layers -j`, `monitors -j`). The `wtype` spawn is
+not included in these numbers.
 
 | Condition | Result |
 | --- | --- |

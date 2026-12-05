@@ -6,24 +6,24 @@ step by step, see [How to type into a window](how-to-type-into-a-window.md).
 
 Autotype is the `type` command of the helper. The panel starts it with
 **Shift+Enter** or **Ctrl+Enter**, or with "Type password" in the row menu. It
-never copies. Typing needs Hyprland or niri, and `wtype`.
+never copies. Typing needs Hyprland (`hyprctl`) and `wtype`.
 
 ## How it works
 
 1. The panel captures the focused window when it opens. It is a window id from
-   `hyprctl activewindow -j` or `niri msg --json focused-window`.
+   `hyprctl activewindow -j`.
 2. When you start typing, the panel closes. Then the helper starts.
 3. Before it reads the secret, the helper checks `/tmp` (see
-   [Typing and /tmp](#typing-and-tmp)).
+   [Typing and /tmp](#typing-and-tmp)) and the session lock state.
 4. It waits up to 0.5 s for the captured window to be focused. If it is not
    focused in that time, it aborts (exit 8, "focus changed").
-5. It reads the secret from the keyring. A secret with control characters or
-   line breaks is refused (exit 13).
-6. It waits up to 1 s until no `omarchy-keyboard-panel` layer is mapped. The
+5. It waits up to 1 s until no `omarchy-keyboard-panel` layer is mapped. The
    panel's own layer stays mapped for its 120 ms fade-out. The wait also covers
    the panel's `-dismiss` twins on other screens, and any other Omarchy panel
    that is open. If one stays, it aborts (exit 8, "keyboard panel still open").
    The layers it sees then are the starting set.
+6. It rechecks the session lock state, then reads the secret from the keyring. A
+   secret with control characters or line breaks is refused (exit 13).
 7. It types one character per `wtype` call. Before each character it checks
    focus, layers and the lock (see below). If any check fails, it stops and the
    rest of the secret is not sent.
@@ -38,16 +38,16 @@ instead of typing into the wrong window.
 - **Layer-shell surfaces** (launcher, menu). If any layer appeared, vanished or
   was replaced since typing started, or if the layers cannot be read, typing
   stops.
-- **Session lock** (Hyprland only). The helper runs `hyprctl monitors -j` and
-  stops (exit 8, "session locked") when a monitor lists `LOCK` in
-  `solitaryBlockedBy`. This is the signal Omarchy's own
-  `omarchy-hyprland-session-locked` uses. It stops with "session lock state
-  unknown" when the query fails, hangs, answers something other than a
-  non-empty list of monitor objects, or every monitor is blocked only by
-  `WORKSPACE`. Hyprland stops at that reason before it reaches the lock, and
-  Omarchy's own script calls this "undetermined".
+- **Session lock.** The helper runs `hyprctl monitors -j` and stops (exit 8,
+  "session locked") when a monitor lists `LOCK` in `solitaryBlockedBy`. This is
+  the signal Omarchy's own `omarchy-hyprland-session-locked` uses. It fails
+  closed with "session lock state unknown" when the compositor is unsupported,
+  the query fails or hangs, the answer is not a non-empty list of monitor
+  objects carrying `solitaryBlockedBy` (`null` or a list of strings), or every
+  monitor is blocked by `WORKSPACE`. Hyprland stops at that reason before it
+  reaches the lock, and Omarchy's own script calls this "undetermined".
 
-Every `hyprctl`, `niri` and `wtype` call has a 2 s timeout. If one hangs, `type`
+Every `hyprctl` and `wtype` call has a 2 s timeout. If one hangs, `type`
 stops: exit 8 for a compositor query, exit 9 for `wtype`. The rest of the
 secret is not sent.
 
@@ -60,16 +60,13 @@ namespace, `address`, `pid` and geometry (`x`, `y`, `w`, `h`). This host's
 `hyprctl layers -j` has no `stableId`, and `activewindow -j` has.
 
 Every Omarchy panel shares one namespace and one pid. The geometry and the wait
-in step 6 are what tell a panel that reuses a freed address apart from the one
+in step 5 are what tell a panel that reuses a freed address apart from the one
 that was there. Tests cover a reused address, a layer that resizes or vanishes,
 and a panel that opens at the freed slot.
 
 On Hyprland, every layer counts, because its IPC JSON has no
 keyboard-interactivity field. It gives `address`, `x`, `y`, `w`, `h`, `alpha`,
-`namespace` and `pid` (checked on this host). niri reports
-`keyboard_interactivity`, so only layers that can take the keyboard count.
-
-niri is not asked about a session lock.
+`namespace` and `pid` (checked on this host).
 
 ### Cost
 
@@ -129,8 +126,8 @@ The panel always passes the captured window, so it gets exit 8 instead of 3
 helper never passes `wtype`'s own status through. For the full list of exit
 codes, see [CLI](cli.md).
 
-`type --compositor` accepts `hyprland` or `niri`. Anything else is a bad
-argument (exit 2).
+`type --compositor` accepts `hyprland`. Anything else is a bad argument
+(exit 2).
 
 Control characters: `add` and `store` never store them, but an item made by
 another app can hold a line break, tab or escape sequence. `type` would send a
@@ -171,11 +168,12 @@ Not detected:
   shown and no notification is on screen, and that does abort typing.
 - **Some lock screens.** A lock (hyprlock, Omarchy's lock) is an
   ext-session-lock surface, not a layer, and the focused window does not change,
-  so the layer check cannot see it. The `LOCK` signal above covers Hyprland
-  only. Hyprland stops listing reasons early on a monitor with no workspace, so
-  a lock can go unseen there while another monitor can be read. The signal also
-  stays set after a lock's client dies, which only makes `type` refuse (it fails
-  safe). It is missing on other Hyprland versions. niri is not asked at all.
+  so the layer check cannot see it. The `LOCK` signal relies on Hyprland's
+  `solitaryBlockedBy` monitor field. Hyprland stops listing reasons early on a
+  monitor with no workspace, so a lock can go unseen there while another monitor
+  can be read. The signal also stays set after a lock's client dies, and
+  Hyprland versions that omit `solitaryBlockedBy` fail closed with "session lock
+  state unknown" rather than typing.
 
 Not done: one in-compositor Lua request that checks focus and sends all keys
 would close the gap. It would have to map characters to keycodes for the user's

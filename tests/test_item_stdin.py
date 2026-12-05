@@ -26,6 +26,7 @@ class ItemStdinCase(unittest.TestCase):
         copied = []
         with (
             mock.patch("sys.stdin", io.StringIO(stdin)),
+            mock.patch.object(self.mod, "private_runtime_dir", return_value="/run/user/1000"),
             mock.patch.object(self.mod, "clipboard_copy", side_effect=copied.append),
         ):
             code, out, err = invoke_main(self.mod, argv)
@@ -84,6 +85,7 @@ class TestBadItems(ItemStdinCase):
             "non-string": '{"account": "x", "folder": 3}',
             "unknown field": '{"account": "x", "replace": "1"}',
             "bad compositor": '{"account": "x", "compositor": "sway"}',
+            "niri compositor": '{"account": "x", "compositor": "niri"}',
         }
         for name, stdin in bad.items():
             with self.subTest(name):

@@ -30,7 +30,7 @@ class TestNamesInErrors(unittest.TestCase):
             ["dbus-run-session", "--", "bash", "-c", SCRIPT],
             text=True, capture_output=True, timeout=120, stdin=subprocess.DEVNULL,
             env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": str(home),
-                 "HELPER": str(HELPER_PATH), "PYTHONPATH": str(ROOT)},
+                 "XDG_RUNTIME_DIR": str(home), "HELPER": str(HELPER_PATH), "PYTHONPATH": str(ROOT)},
         )
         out = proc.stdout
         self.assertIn(r"no secret for account: \x1b[31mRED\x1b[0m", out)

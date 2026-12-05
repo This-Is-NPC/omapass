@@ -134,7 +134,7 @@ def build_parser():
     p_type.add_argument("--folder")
     p_type.add_argument("--account")
     p_type.add_argument("--item-stdin", action="store_true")
-    p_type.add_argument("--compositor", choices=("hyprland", "niri"))
+    p_type.add_argument("--compositor", choices=("hyprland",))
     p_type.add_argument("--expect-id")
     p_type.add_argument("rest", nargs=argparse.REMAINDER)
 
@@ -193,7 +193,7 @@ Commands:
   copy-text                     Copy stdin to clipboard (same lifetime)
   clipboard-serve [--ttl <seconds>]   Internal: serve stdin until replaced or TTL
   focus-snapshot                JSON focused window id
-  type --account <id> [--compositor hyprland|niri --expect-id ID]
+  type --account <id> [--compositor hyprland --expect-id ID]
                                 exit 8 = focus, layers or session lock changed or
                                 cannot be read (nothing more typed),
                                 9 = wtype failed or /tmp unsafe, 3 = no compositor focus,

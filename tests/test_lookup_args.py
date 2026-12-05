@@ -70,13 +70,15 @@ class TestExitCodes(unittest.TestCase):
         self.assertIn("focus changed", err)
 
     def test_unknown_compositor_is_an_argument_error_not_focus_changed(self) -> None:
-        self.mod.BACKEND = FakeBackend()
-        code, _out, err = invoke_main(
-            self.mod, ["type", "--account", "a", "--compositor", "bogus", "--expect-id", "1"]
-        )
-        self.assertEqual(code, 2)
-        self.assertNotIn("focus changed", err)
-        self.assertEqual(self.mod.BACKEND.get_secret_calls, [])
+        for compositor in ("bogus", "niri"):
+            with self.subTest(compositor=compositor):
+                self.mod.BACKEND = FakeBackend()
+                code, _out, err = invoke_main(
+                    self.mod, ["type", "--account", "a", "--compositor", compositor, "--expect-id", "1"]
+                )
+                self.assertEqual(code, 2)
+                self.assertNotIn("focus changed", err)
+                self.assertEqual(self.mod.BACKEND.get_secret_calls, [])
 
 
 class TestDashAndArgv(unittest.TestCase):
@@ -98,6 +100,7 @@ class TestDashAndArgv(unittest.TestCase):
             with self.subTest(argv=argv):
                 self.mod.BACKEND = backend = FakeBackend(items=[{"account": "-bank", "folder": "f"}])
                 with (
+                    mock.patch.object(self.mod, "private_runtime_dir", return_value="/run/user/1000"),
                     mock.patch.object(self.mod, "clipboard_copy"),
                     mock.patch.object(self.mod, "wait_for_focus", return_value=False),
                     mock.patch.object(self.mod.sys.stdout, "isatty", return_value=False),
@@ -121,7 +124,10 @@ class TestDashAndArgv(unittest.TestCase):
 
     def test_space_form_still_works(self) -> None:
         self.mod.BACKEND = backend = FakeBackend()
-        with mock.patch.object(self.mod, "clipboard_copy"):
+        with (
+            mock.patch.object(self.mod, "private_runtime_dir", return_value="/run/user/1000"),
+            mock.patch.object(self.mod, "clipboard_copy"),
+        ):
             code, _out, err = invoke_main(self.mod, ["copy", "--account", "acct"])
         self.assertEqual((code, backend.get_secret_calls), (0, ["acct"]))
 

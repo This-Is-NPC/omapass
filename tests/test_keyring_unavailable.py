@@ -30,6 +30,7 @@ class TestKeyringUnavailable(unittest.TestCase):
             env = {
                 "PATH": "/usr/bin:/bin",
                 "HOME": home,
+                "XDG_RUNTIME_DIR": home,
                 "LANG": "C.UTF-8",
                 # No session bus: the socket does not exist.
                 "DBUS_SESSION_BUS_ADDRESS": f"unix:path={home}/no-bus",

@@ -86,16 +86,16 @@ class TestOwnPanelFadeOut(TypeSurfaces):
 
     def test_a_panel_that_never_unmaps_types_nothing(self) -> None:
         code, err, typed = self.type_with("abc", [layers(BAR, PANEL)])
-        self.assertEqual((code, typed), (self.mod.EXIT_FOCUS_CHANGED, []), err)
+        self.assertEqual((code, typed, self.mod.BACKEND.get_secret_calls), (self.mod.EXIT_FOCUS_CHANGED, [], []), err)
         self.assertIn("keyboard panel still open", err)
 
     def test_the_dismiss_twin_alone_counts_as_an_open_panel(self) -> None:
         code, err, typed = self.type_with("abc", [layers(BAR, DISMISS)])
-        self.assertEqual((code, typed), (self.mod.EXIT_FOCUS_CHANGED, []), err)
+        self.assertEqual((code, typed, self.mod.BACKEND.get_secret_calls), (self.mod.EXIT_FOCUS_CHANGED, [], []), err)
 
     def test_unreadable_layers_while_waiting_type_nothing(self) -> None:
         code, err, typed = self.type_with("abc", [reply("not json")])
-        self.assertEqual((code, typed), (self.mod.EXIT_FOCUS_CHANGED, []), err)
+        self.assertEqual((code, typed, self.mod.BACKEND.get_secret_calls), (self.mod.EXIT_FOCUS_CHANGED, [], []), err)
         self.assertIn("layers unavailable", err)
 
 
@@ -106,7 +106,7 @@ class TestLockStateUnknown(TypeSurfaces):
     def test_monitors_blocked_only_by_workspace_are_undetermined(self) -> None:
         """A10: Hyprland stops at WORKSPACE before it reaches the lock."""
         code, err, typed = self.type_with("abc", [layers(BAR)], self.monitors(["WORKSPACE"], ["WORKSPACE", "WINDOWED"]))
-        self.assertEqual((code, typed), (self.mod.EXIT_FOCUS_CHANGED, []), err)
+        self.assertEqual((code, typed, self.mod.BACKEND.get_secret_calls), (self.mod.EXIT_FOCUS_CHANGED, [], []), err)
         self.assertIn("lock state unknown", err)
 
     def test_one_readable_monitor_is_enough_to_say_unlocked(self) -> None:
@@ -115,7 +115,7 @@ class TestLockStateUnknown(TypeSurfaces):
 
     def test_a_lock_wins_over_an_unreadable_monitor(self) -> None:
         code, err, typed = self.type_with("abc", [layers(BAR)], self.monitors(["WORKSPACE"], ["LOCK"]))
-        self.assertEqual((code, typed), (self.mod.EXIT_FOCUS_CHANGED, []), err)
+        self.assertEqual((code, typed, self.mod.BACKEND.get_secret_calls), (self.mod.EXIT_FOCUS_CHANGED, [], []), err)
         self.assertIn("session locked", err)
 
 

@@ -140,7 +140,7 @@ def read_item_stdin(args, argv):
         or not item.keys() <= ITEM_FIELDS
         or not all(isinstance(v, str) for v in item.values())
         or not item.get("account")
-        or item.get("compositor", "hyprland") not in ("hyprland", "niri")
+        or item.get("compositor", "hyprland") != "hyprland"
     ):
         common.die("--item-stdin expects a JSON object of strings with an account")
     for key, value in item.items():
@@ -244,12 +244,14 @@ def refuse_control_chars(secret, verb):
 
 def cmd_copy(args):
     account = args.account or common.take_account(args.rest)
+    private_runtime_dir()
     secret = keyring_store.get_backend().get_secret(account, args.kind, args.folder)
     refuse_control_chars(secret, "copied")
     clipboard_copy(secret)
 
 
 def cmd_copy_text(_args):
+    private_runtime_dir()
     clipboard_copy(sys.stdin.read())
 
 
@@ -332,20 +334,6 @@ def read_hyprland_focus():
     return {"compositor": "hyprland", "id": str(ident)}
 
 
-def read_niri_focus():
-    out = query_compositor(common.NIRI, ["msg", "--json", "focused-window"])
-    if out is None:
-        return None
-    try:
-        data = json.loads(out)
-    except json.JSONDecodeError:
-        return None
-    wid = data.get("id") if isinstance(data, dict) else None
-    if wid is None:
-        return None
-    return {"compositor": "niri", "id": str(wid)}
-
-
 def layer_key(layer):
     """Identity of a Hyprland layer: (namespace, id).
 
@@ -366,30 +354,20 @@ def read_layers(compositor):
     """Return a Counter of layer-shell surfaces that could take keyboard focus.
 
     Keys are (namespace, id). Hyprland's IPC JSON has no interactivity field,
-    so every layer counts.
-    niri reports keyboard_interactivity, so only non-"none" layers count.
-    None means unreadable.
+    so every layer counts. None means unreadable or unsupported compositor.
     """
-    if compositor == "hyprland":
-        out = query_compositor(common.HYPRCTL, ["layers", "-j"])
-    elif compositor == "niri":
-        out = query_compositor(common.NIRI, ["msg", "--json", "layers"])
-    else:
+    if compositor != "hyprland":
         return None
+    out = query_compositor(common.HYPRCTL, ["layers", "-j"])
     if out is None:
         return None
     try:
         data = json.loads(out)
         found = collections.Counter()
-        if compositor == "hyprland":
-            for mon in data.values():
-                for level in mon["levels"].values():
-                    for layer in level:
-                        found[layer_key(layer)] += 1
-        else:
-            for layer in data:
-                if layer.get("keyboard_interactivity") != "none":
-                    found[(layer.get("namespace"), (layer.get("layer"),))] += 1
+        for mon in data.values():
+            for level in mon["levels"].values():
+                for layer in level:
+                    found[layer_key(layer)] += 1
     except (AttributeError, KeyError, TypeError, json.JSONDecodeError):
         return None
     return found
@@ -401,14 +379,14 @@ def session_locked(compositor):
     A lock is an ext-session-lock surface, not a layer, and the focused window
     does not change. Hyprland lists it as LOCK in a monitor's
     `solitaryBlockedBy`, as Omarchy's own omarchy-hyprland-session-locked does.
-    None means unknown: the query failed, hung or answered something other
-    than a non-empty list of monitor objects, or every monitor is blocked by
-    WORKSPACE: Hyprland stops at that reason before it reaches the lock, so
-    nothing was asked (Omarchy's script calls this "undetermined" too). False
-    means "no lock seen" on a monitor that was asked.
+    None means unknown (fail closed): unsupported compositor, the query failed,
+    hung or answered something other than a non-empty list of monitor objects
+    carrying `solitaryBlockedBy`, or every monitor is blocked by WORKSPACE
+    (Hyprland stops at that reason before it reaches the lock). False means
+    "no lock seen" on a monitor that was asked.
     """
     if compositor != "hyprland":
-        return False
+        return None
     out = query_compositor(common.HYPRCTL, ["monitors", "-j"])
     if out is None:
         return None
@@ -420,8 +398,12 @@ def session_locked(compositor):
         return None
     blocked = []
     for mon in monitors:
-        reasons = mon.get("solitaryBlockedBy") if isinstance(mon, dict) else False
-        if reasons is not None and not isinstance(reasons, list):
+        if not isinstance(mon, dict) or "solitaryBlockedBy" not in mon:
+            return None
+        reasons = mon["solitaryBlockedBy"]
+        if reasons is not None and (
+            not isinstance(reasons, list) or not all(isinstance(r, str) for r in reasons)
+        ):
             return None
         blocked.append(reasons or [])
     if any("LOCK" in reasons for reasons in blocked):
@@ -429,6 +411,15 @@ def session_locked(compositor):
     if all("WORKSPACE" in reasons for reasons in blocked):
         return None
     return False
+
+
+def require_session_unlocked(compositor):
+    """Abort with exit 8 if the session is locked or the lock state is unknown."""
+    locked = session_locked(compositor)
+    if locked is None:
+        common.die("session lock state unknown", common.EXIT_FOCUS_CHANGED)
+    if locked:
+        common.die("session locked", common.EXIT_FOCUS_CHANGED)
 
 
 def wtype_tmp_problem(tmp="/tmp"):
@@ -453,14 +444,12 @@ def wtype_tmp_problem(tmp="/tmp"):
 
 
 def focus_snapshot():
-    return read_hyprland_focus() or read_niri_focus()
+    return read_hyprland_focus()
 
 
 def read_focus_for(compositor):
     if compositor == "hyprland":
         return read_hyprland_focus()
-    if compositor == "niri":
-        return read_niri_focus()
     return None
 
 
@@ -523,13 +512,16 @@ def cmd_type(args):
     problem = wtype_tmp_problem()
     if problem:
         common.die(f"refusing to type: {problem}", common.EXIT_WTYPE_FAILED)
+    require_session_unlocked(target["compositor"])
     if not wait_for_focus(target):
         common.die("focus changed", common.EXIT_FOCUS_CHANGED)
+    layers = wait_for_panel_unmap(target["compositor"])
+    require_session_unlocked(target["compositor"])
     secret = keyring_store.get_backend().get_secret(account, args.kind, args.folder)
     refuse_control_chars(secret, "typed")
-    # One character per wtype call. Before each one, abort if focus changed or
-    # any layer-shell surface appeared, vanished or was replaced since the start.
-    layers = wait_for_panel_unmap(target["compositor"])
+    # One character per wtype call. Before each one, abort if focus changed,
+    # any layer-shell surface appeared, vanished or was replaced since the
+    # start, or the session lock is active or unknown.
     for i in range(0, len(secret), TYPE_CHUNK):
         current = read_focus_for(target["compositor"])
         if current is None:
@@ -541,11 +533,7 @@ def cmd_type(args):
             common.die("layers unavailable", common.EXIT_FOCUS_CHANGED)
         if now != layers:
             common.die("focus changed", common.EXIT_FOCUS_CHANGED)
-        locked = session_locked(target["compositor"])
-        if locked is None:
-            common.die("session lock state unknown", common.EXIT_FOCUS_CHANGED)
-        if locked:
-            common.die("session locked", common.EXIT_FOCUS_CHANGED)
+        require_session_unlocked(target["compositor"])
         try:
             result = common.exec_abs(
                 common.WTYPE, ["-"], input=secret[i : i + TYPE_CHUNK], timeout=common.SUBPROCESS_TIMEOUT_S

@@ -18,7 +18,6 @@ ENTRYPOINT = os.path.join(
 WL_COPY = "/usr/bin/wl-copy"
 WTYPE = "/usr/bin/wtype"
 HYPRCTL = "/usr/bin/hyprctl"
-NIRI = "/usr/bin/niri"
 
 # Exit status when a write would replace an existing item without --replace.
 EXIT_EXISTS = 4
@@ -55,7 +54,7 @@ EXIT_DUPLICATE = 12
 # characters (a line break would be typed as Return).
 EXIT_CONTROL_SECRET = 13
 
-# Bound on every hyprctl, niri and wtype call, so a hung one cannot keep
+# Bound on every hyprctl and wtype call, so a hung one cannot keep
 # `type` holding the secret or stall the panel.
 SUBPROCESS_TIMEOUT_S = 2
 
@@ -75,7 +74,6 @@ _CHILD_ENV_KEYS = (
     "XDG_RUNTIME_DIR",
     "WAYLAND_DISPLAY",
     "HYPRLAND_INSTANCE_SIGNATURE",
-    "NIRI_SOCKET",
     "LANG",
     "LC_ALL",
     "XDG_SESSION_TYPE",

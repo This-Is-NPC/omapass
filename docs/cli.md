@@ -35,7 +35,7 @@ omapass clear [--kind K] [--folder F] (--account <id> | [--] <account>)
 omapass rm [--kind K] [--folder F] [--] <account>
 omapass copy [--kind K] [--folder F] (--account <id> | [--] <account>)
 omapass copy-text
-omapass type [--kind K] [--folder F] [--compositor hyprland|niri --expect-id ID] (--account <id> | [--] <account>)
+omapass type [--kind K] [--folder F] [--compositor hyprland --expect-id ID] (--account <id> | [--] <account>)
 omapass focus-snapshot
 omapass generate-password
 omapass generate-nostr [--account <id>] [--folder <name>] [--replace]
@@ -225,7 +225,7 @@ omapass type -- alice@example.org
 | --- | --- |
 | `--account ID` or `[--] ACCOUNT` | The account. |
 | `--kind K`, `--folder F` | As for `get`. |
-| `--compositor hyprland\|niri` | The compositor of the target window. Any other value is a bad argument (2). |
+| `--compositor hyprland` | The compositor of the target window. Any other value is a bad argument (2). |
 | `--expect-id ID` | The window the secret is for. The panel passes it with `--compositor`. |
 | `--item-stdin` | Take the item from one JSON object on stdin. |
 
@@ -246,8 +246,7 @@ omapass focus-snapshot
 {"compositor": "hyprland", "id": "42"}
 ```
 
-Exit 3 ("no compositor focus available") when neither `hyprctl` nor `niri`
-reports one.
+Exit 3 ("no compositor focus available") when `hyprctl` does not report one.
 
 ## Writing
 
@@ -379,7 +378,7 @@ or `fail`. Do not call it yourself.
 | 0 | Success. |
 | 1 | Other errors, including a bad value, a missing item, and for `exists` that the item does not exist. |
 | 2 | Bad arguments (argparse), including an unknown command. |
-| 3 | No compositor focus, including a missing, failing or hung `hyprctl` or `niri`. Raised by `focus-snapshot`, and by `type` without both `--compositor` and `--expect-id`. The panel always passes both, so it gets 8 instead, shown as "Focus changed". |
+| 3 | No compositor focus, including a missing, failing or hung `hyprctl`. Raised by `focus-snapshot`, and by `type` without both `--compositor` and `--expect-id`. The panel always passes both, so it gets 8 instead, shown as "Focus changed". |
 | 4 | The item already exists (`add`, `store`, `generate-nostr` and `nostr new` without `--replace`), including when another omapass store of the same new name held the write lock first. |
 | 5 | Nothing was written because the keyring is not safe to write (the message says "retry" when another app may have been writing), or because the write lock could not be had ("another omapass write is running; retry." after 10 seconds, or "cannot open a safe omapass write lock"). See [Write guard](storage.md#write-guard). |
 | 6 | The write could not be confirmed or the file is damaged. The message says to run `omapass doctor` and points to [How to check the keyring after an omapass write error](how-to-check-the-keyring.md). |

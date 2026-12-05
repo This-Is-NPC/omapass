@@ -38,6 +38,17 @@ class TestNostrBackends(unittest.TestCase):
             self.mod.has_nostr_crypto()
         self.assertEqual(seen, ["coincurve", "secp256k1"])
 
+    def test_show_npub_refuses_before_reading_secret_without_backend(self) -> None:
+        from tests.test_helper_security import FakeBackend, invoke_main
+
+        self.mod.BACKEND = backend = FakeBackend(secret="nsec1unused")
+        self.addCleanup(setattr, self.mod, "BACKEND", None)
+        with mock.patch.object(self.mod, "has_nostr_crypto", return_value=None):
+            code, _out, err = invoke_main(self.mod, ["nostr", "show-npub"])
+        self.assertEqual(code, 1)
+        self.assertIn("npub requires", err)
+        self.assertEqual(backend.get_secret_calls, [])
+
     def test_no_text_tells_the_user_to_install_nak(self) -> None:
         for path in (HELPER_PATH, ROOT / "README.md"):
             text = path.read_text(encoding="utf-8")
