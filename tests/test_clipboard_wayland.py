@@ -65,6 +65,18 @@ class TestClipboardLifetime(unittest.TestCase):
         wait_for(lambda: socket.exists() or cls.sway.poll() is not None, "sway socket")
         if cls.sway.poll() is not None:
             raise AssertionError("sway did not start")
+        # Wait until sway accepts Wayland clipboard requests, not just bind().
+        wait_for(
+            lambda: subprocess.run(
+                ["/usr/bin/wl-copy", "--clear"],
+                env=cls.env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=WAIT_S,
+                check=False,
+            ).returncode == 0,
+            "sway clipboard ready",
+        )
         # Same command line as Omarchy's clipboard history watcher.
         cls.watcher = subprocess.Popen(
             ["/usr/bin/wl-paste", "--type", "text", "--watch", "sh", "-c", "cat >/dev/null"],
